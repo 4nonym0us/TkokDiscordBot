@@ -51,6 +51,8 @@ public class HoneypotCommand(ISettings settings) : IBotCommand
                 delete_message_days: 1,
                 reason: "Automated honeypot ban. Reason: SPAM/SCAM.");
 
+            await EnsureMessageDeletedAsync(args.Message);
+
             client.Logger.LogInformation(
                 "Honeypot ban: {User} ({Id}), message: {Content}, attachments: {Attachments}",
                 author.Username, author.Id, args.Message.Content, string.Join(',', args.Message.Attachments.Select(a => a.Url)));
@@ -66,6 +68,20 @@ public class HoneypotCommand(ISettings settings) : IBotCommand
 
         return true; // Consider it handled regardless of ban outcome because honeypot was matched
 
+    }
+
+    private static async Task EnsureMessageDeletedAsync(DiscordMessage message)
+    {
+        try
+        {
+            await message.DeleteAsync("SPAM/SCAM");
+        }
+        catch
+        {
+            // Sometimes, discord fails to delete recent messages of a user when `BanMemberAsync` with `delete_message_days`
+            // request is issued. This method attempts to delete the message, but ignore all related exceptions as irrelevant
+            // because they are expected to occur when Discord succeeds to purge recent messages of banned user by itself.
+        }
     }
 
     private static async Task<DiscordMember?> TryFindDiscordMemberAsync(MessageCreateEventArgs args)
